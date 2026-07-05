@@ -12,7 +12,7 @@ function App() {
   const [transcript, setTranscript] = useState("");
   const [isListening, setIsListening] = useState(false);
   const [language, setLanguage] = useState("en-IN");
-
+  const shouldRestart = useRef(false);
   const recognitionRef = useRef(null);
   const [darkMode, setDarkMode] = useState(() => {
     return localStorage.getItem("theme") === "dark";
@@ -53,19 +53,55 @@ function App() {
     recognition.lang = language;
 
     recognition.onresult = (event) => {
+      let finalTranscript = "";
 
-      let text = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
 
-      for (let i = 0; i < event.results.length; i++) {
-        text += event.results[i][0].transcript + " ";
+          if (event.results[i].isFinal) {
+
+              finalTranscript += event.results[i][0].transcript + " ";
+
+          }
+
       }
 
-      setTranscript(text);
+      if (finalTranscript) {
+
+          setTranscript(prev => prev + finalTranscript);
+
+      }
 
     };
 
     recognition.onend = () => {
-      setIsListening(false);
+
+      if (shouldRestart.current) {
+
+        setTimeout(() => {
+
+          try {
+
+            recognition.start();
+
+          } catch (e) {}
+
+        }, 200);
+
+      } else {
+
+        setIsListening(false);
+
+      }
+
+    };
+    recognition.onerror = (event) => {
+
+      if (event.error === "aborted") return;
+
+      if (event.error === "no-speech") return;
+
+      console.log(event.error);
+
     };
 
     recognitionRef.current = recognition;
@@ -75,7 +111,7 @@ function App() {
   function startListening() {
 
     if (!recognitionRef.current) return;
-
+    shouldRestart.current = true;
     recognitionRef.current.start();
     setIsListening(true);
 
@@ -114,7 +150,7 @@ function App() {
   }
 
   function stopListening() {
-
+    shouldRestart.current = false;
     recognitionRef.current.stop();
     setIsListening(false);
 
